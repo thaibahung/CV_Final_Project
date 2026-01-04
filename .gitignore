@@ -1,0 +1,23 @@
+# Virtual Environment
+venv/
+env/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Jupyter Notebooks
+.ipynb_checkpoints
+
+# VS Code
+.vscode/
+
+# Kaggle
+kaggle.json
+.kaggle/
+
+# Data and Outputs (Optional - uncomment if you don't want to track these)
+data/
+outputs/
