@@ -12,28 +12,21 @@ class MultiTaskResNet50(nn.Module):
         # Remove original fully connected layer
         self.backbone.fc = nn.Identity()
         
-        # Age Head (117 classes)
+        # Age Head (Regression)
         self.age_head = nn.Sequential(
             nn.Linear(in_features, 512),
             nn.ReLU(),
             nn.Dropout(0.5),
-            nn.Linear(512, 117)
+            nn.Linear(512, 1)
         )
         
-        # Gender Head (Binary)
-        self.gender_head = nn.Sequential(
-            nn.Linear(in_features, 512),
-            nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(512, 1),
-            nn.Sigmoid()
-        )
-        
+        # Gender Head (Binary) - REMOVED
+        # self.gender_head = nn.Sequential(...
+
     def forward(self, x):
         features = self.backbone(x)
         age_out = self.age_head(features)
-        gender_out = self.gender_head(features)
-        return age_out, gender_out
+        return age_out
 
 
 class MultiTaskVGG(nn.Module):
@@ -58,19 +51,12 @@ class MultiTaskVGG(nn.Module):
             nn.Linear(in_features, 512),
             nn.ReLU(),
             nn.Dropout(0.5),
-            nn.Linear(512, 117)
+            nn.Linear(512, 1)
         )
         
-        self.gender_head = nn.Sequential(
-            nn.Linear(in_features, 512),
-            nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(512, 1),
-            nn.Sigmoid()
-        )
+        # Gender Head - REMOVED
         
     def forward(self, x):
         features = self.backbone(x)
         age_out = self.age_head(features)
-        gender_out = self.gender_head(features)
-        return age_out, gender_out
+        return age_out

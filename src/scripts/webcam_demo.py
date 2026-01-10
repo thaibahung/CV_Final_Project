@@ -12,6 +12,7 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
 
 from src.models.baseline import MultiTaskCNN
+from src.models.pretrained import MultiTaskResNet50, MultiTaskVGG
 
 def align_face(img_rgb, landmarks):
     """
@@ -43,10 +44,20 @@ def main(args):
     print(f"Using device: {device}")
 
     # Load Model
-    model = MultiTaskCNN().to(device)
+    if args.val_model.lower() == 'custom':
+        model = MultiTaskCNN().to(device)
+    elif args.val_model.lower() == 'resnet50':
+        model = MultiTaskResNet50(pretrained=False).to(device) # Pretrained=False because we load weights
+    elif args.val_model.lower() == 'vgg16':
+        model = MultiTaskVGG(version='vgg16', pretrained=False).to(device)
+    elif args.val_model.lower() == 'vgg19':
+        model = MultiTaskVGG(version='vgg19', pretrained=False).to(device)
+    else:
+        raise ValueError(f"Unsupported model: {args.val_model}")
+
     if os.path.exists(args.model_path):
         model.load_state_dict(torch.load(args.model_path, map_location=device))
-        print(f"Loaded model from {args.model_path}")
+        print(f"Loaded {args.val_model} model from {args.model_path}")
     else:
         print(f"Model path {args.model_path} not found. Please train a model first.")
         return
@@ -57,10 +68,10 @@ def main(args):
     mtcnn = MTCNN(keep_all=False, select_largest=True, device=device, post_process=False)
 
     # Transforms (Must match training: Resize -> ToTensor)
-    # Note: No random augmentation for inference
     transform = transforms.Compose([
         transforms.Resize((224, 224)),
-        transforms.ToTensor()
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     ])
 
     # Video Capture
@@ -95,15 +106,7 @@ def main(args):
             # Align
             aligned_img = align_face(img_rgb, landmarks)
             
-            # Crop (using aligned coordinates would be best, but for demo speed,
-            # we can often get away with detecting on aligned or just cropping based on rotated logic.
-            # However, `align_face` rotates the whole image. The original box `box` is no longer valid exactly.
-            # We should re-detect on aligned image for precision, or do a rough crop.
-            # Re-detecting might be slow.
-            # Strategy: Crop a slightly larger area from original, then align that crop? 
-            # Or: Align whole image -> Re-detect (safest but slower).
-            # Let's try Re-detect on aligned image.
-            
+            # Crop
             img_pil_aligned = Image.fromarray(aligned_img)
             boxes_aligned, _ = mtcnn.detect(img_pil_aligned, landmarks=False)
             
@@ -126,24 +129,14 @@ def main(args):
                 input_tensor = transform(face_pil).unsqueeze(0).to(device)
                 
                 with torch.no_grad():
-                    age_logits, gender_prob = model(input_tensor)
+                    age_pred = model(input_tensor)
+                    age_val = int(age_pred.item())
                     
-                    # Age Prediction (Class index)
-                    _, age_pred = torch.max(age_logits, 1)
-                    age_val = age_pred.item()
-                    
-                    # Gender Prediction (0=Male, 1=Female usually, check dataset encoding)
-                    # In UTKFace: 0=Male, 1=Female
-                    gender_val = "Female" if gender_prob.item() > 0.5 else "Male"
-                    
-                # Visualize on ORIGINAL frame (using original box for location)
-                # Note: We aligned the image for inference, but we draw on the raw frame.
-                # The original box is roughly correct for location.
-                
+                # Visualize on ORIGINAL frame
                 bx1, by1, bx2, by2 = [int(b) for b in box]
                 cv2.rectangle(frame, (bx1, by1), (bx2, by2), (0, 255, 0), 2)
                 
-                label = f"Age: {age_val}, Sex: {gender_val}"
+                label = f"Age: {age_val}"
                 cv2.putText(frame, label, (bx1, by1 - 10), 
                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
 
@@ -159,6 +152,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=str, default='webcam', help='Video source: "webcam" or file path')
     parser.add_argument('--model_path', type=str, required=True, help='Path to trained .pth model')
+    parser.add_argument('--val_model', type=str, default='custom', choices=['custom', 'resnet50', 'vgg16', 'vgg19'], help='Model architecture to load')
     args = parser.parse_args()
     
     main(args)

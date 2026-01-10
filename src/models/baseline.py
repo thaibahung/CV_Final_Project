@@ -55,17 +55,17 @@ class MultiTaskCNN(nn.Module):
             nn.Dropout(0.5)
         )
         
-        # Age Head (Classification 0-116)
+        # Age Head (Regression - Output 1)
         self.age_head = nn.Sequential(
-            nn.Linear(1024, 117)
-            # Softmax is applied in CrossEntropyLoss
+            nn.Linear(1024, 1)
+            # No Softmax for regression
         )
         
-        # Gender Head (Binary)
-        self.gender_head = nn.Sequential(
-            nn.Linear(1024, 1),
-            nn.Sigmoid() 
-        )
+        # Gender Head (Binary) - REMOVED
+        # self.gender_head = nn.Sequential(
+        #     nn.Linear(1024, 1),
+        #     nn.Sigmoid() 
+        # )
 
     def forward(self, x):
         x = self.conv1(x)
@@ -78,6 +78,6 @@ class MultiTaskCNN(nn.Module):
         x = self.fc(x)
         
         age_out = self.age_head(x)
-        gender_out = self.gender_head(x)
+        # gender_out = self.gender_head(x)
         
-        return age_out, gender_out
+        return age_out #, gender_out
