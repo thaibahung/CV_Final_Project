@@ -24,10 +24,16 @@ class AgeDataset(Dataset):
         img_name = os.path.join(self.root_dir, self.df.iloc[idx][self.file_col])
         image = Image.open(img_name).convert('RGB')
         
-        age = self.df.iloc[idx]['age_midpoint']
-        age = torch.tensor(age, dtype=torch.float32)
+        age = self.df.iloc[idx]['age']
+        gender = self.df.iloc[idx]['gender']
+        
+        # Targets
+        # Age: LongTensor for CrossEntropy (0-116)
+        age = torch.tensor(int(age), dtype=torch.long)
+        # Gender: FloatTensor for BCE (0 or 1)
+        gender = torch.tensor(float(gender), dtype=torch.float32).unsqueeze(0) 
 
         if self.transform:
             image = self.transform(image)
 
-        return image, age
+        return image, {'age': age, 'gender': gender}
